@@ -1,0 +1,37 @@
+# ╔══════════════════════════════════════════════════════════╗
+# ║                    RelaisCraft                            ║
+# ║        Plugin de survie à relais pour YouTubeurs         ║
+# ╚══════════════════════════════════════════════════════════╝
+
+# Configuration des sessions
+session:
+  # Durée d'une session en secondes (180 = 3 minutes)
+  duration-seconds: 180
+  
+  # Bannir le joueur à la fin de sa session?
+  # true = le joueur est banni après ses 3 minutes
+  # false = le joueur passe en spectateur
+  ban-on-end: true
+
+# Configuration du freeze
+freeze:
+  # Utiliser /tick freeze (Minecraft 1.20.4+)
+  # Si false, utilisera uniquement les gamerules
+  use-tick-freeze: true
+
+# Configuration des backups
+backup:
+  # Backup automatique à chaque fin de session?
+  auto-backup: true
+  
+  # Nombre maximum de backups à conserver (0 = illimité)
+  max-backups: 50
+
+# Messages personnalisés
+messages:
+  session-start: "▶ {player} commence la session #{session}!"
+  session-end: "⏹ {player} a terminé sa session #{session}!"
+  session-pause: "⏸ Session mise en pause!"
+  session-resume: "▶ Session reprise!"
+  time-warning-30s: "⚠ 30 secondes restantes!"
+  time-warning-10s: "⚠ 10 secondes!"

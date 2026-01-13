@@ -1,0 +1,19 @@
+name: RelaisCraft
+version: 1.0.0
+main: fr.lairhisson.relaiscraft.RelaisCraft
+api-version: '1.21'
+author: Lairhisson
+description: Plugin de survie à relais pour YouTubeurs - Chaque joueur joue 3 minutes à tour de rôle
+website: https://github.com/lairhisson/relaiscraft
+
+commands:
+  session:
+    description: Gère les sessions de jeu RelaisCraft
+    usage: /<command> <start|pause|resume|next|status|backups|rollback|reload>
+    permission: relaiscraft.admin
+    permission-message: Tu n'as pas la permission d'utiliser cette commande!
+
+permissions:
+  relaiscraft.admin:
+    description: Permission pour utiliser les commandes /session
+    default: op
