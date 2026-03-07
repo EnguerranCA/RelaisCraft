@@ -21,14 +21,13 @@ public class TimerManager {
 
     private final RelaisCraft plugin;
 
-    // Durée de session en secondes (3 minutes = 180 secondes)
-    private static final int SESSION_DURATION_SECONDS = 180;
     private static final int TICKS_PER_SECOND = 20;
 
     // État du timer
     private BukkitTask timerTask;
     private BossBar bossBar;
     private int remainingSeconds;
+    private int sessionDurationSeconds;
     private Player currentPlayer;
     private boolean isPaused = false;
 
@@ -45,7 +44,8 @@ public class TimerManager {
      */
     public void startTimer(Player player) {
         this.currentPlayer = player;
-        this.remainingSeconds = SESSION_DURATION_SECONDS;
+        this.sessionDurationSeconds = plugin.getConfigManager().getSessionDurationSeconds();
+        this.remainingSeconds = sessionDurationSeconds;
         this.isPaused = false;
 
         // Créer la BossBar
@@ -64,7 +64,7 @@ public class TimerManager {
         // Démarrer la tâche de countdown
         startCountdownTask();
 
-        plugin.getLogger().info("Timer started for " + player.getName() + " - " + SESSION_DURATION_SECONDS + " seconds");
+        plugin.getLogger().info("Timer started for " + player.getName() + " - " + sessionDurationSeconds + " seconds");
     }
 
     /**
@@ -179,7 +179,7 @@ public class TimerManager {
     private void updateBossBar() {
         if (bossBar == null) return;
 
-        float progress = (float) remainingSeconds / SESSION_DURATION_SECONDS;
+        float progress = (float) remainingSeconds / sessionDurationSeconds;
         bossBar.progress(Math.max(0, Math.min(1, progress)));
         bossBar.name(formatTime(remainingSeconds));
 
@@ -244,9 +244,7 @@ public class TimerManager {
             color = NamedTextColor.GREEN;
         }
 
-        return Component.text("⏱ ", NamedTextColor.WHITE)
-                .append(Component.text("RelaisCraft", NamedTextColor.GOLD, TextDecoration.BOLD))
-                .append(Component.text(" - ", NamedTextColor.GRAY))
+        return Component.text(" ", NamedTextColor.WHITE)
                 .append(Component.text(timeStr, color, TextDecoration.BOLD));
     }
 

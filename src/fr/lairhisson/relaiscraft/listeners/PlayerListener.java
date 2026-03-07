@@ -9,8 +9,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerBedEnterEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.spigotmc.event.player.PlayerSpawnLocationEvent;
 
 /**
  * Gère les événements liés aux joueurs
@@ -76,6 +78,29 @@ public class PlayerListener implements Listener {
 
             // Mettre la session en pause automatiquement
             plugin.getSessionManager().pauseSession();
+        }
+    }
+
+    /**
+     * Détecte quand un joueur dort dans un lit (définit le spawn)
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerBedEnter(PlayerBedEnterEvent event) {
+        // Ne capturer que si le joueur entre réellement dans le lit (pas annulé)
+        if (event.isCancelled()) {
+            return;
+        }
+
+        Player player = event.getPlayer();
+        
+        // Vérifier si c'est le joueur de la session active
+        if (plugin.getSessionManager().isSessionActive() &&
+            !plugin.getSessionManager().isSessionPaused() &&
+            player.getUniqueId().equals(plugin.getSessionManager().getCurrentPlayerUUID())) {
+            
+            // Le spawn sera automatiquement défini par Minecraft
+            // On log juste pour information
+            plugin.getLogger().info("Player " + player.getName() + " entered a bed - spawn point will be updated");
         }
     }
 }

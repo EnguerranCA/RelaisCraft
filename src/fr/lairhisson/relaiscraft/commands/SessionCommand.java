@@ -66,6 +66,7 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
             case "rollback" -> handleRollback(sender, args);
             case "backups" -> handleBackups(sender);
             case "reload" -> handleReload(sender);
+            case "reset" -> handleReset(sender, args);
             case "help" -> sendHelp(sender);
             default -> {
                 sender.sendMessage(Component.text("✖ ", NamedTextColor.RED)
@@ -299,6 +300,64 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
     }
 
     /**
+     * /session reset [confirm]
+     * Remet tout à zéro : backups, données, et régénère le monde
+     */
+    private void handleReset(CommandSender sender, String[] args) {
+        // Vérifier si confirmation fournie
+        if (args.length < 2 || !args[1].equalsIgnoreCase("confirm")) {
+            sender.sendMessage(Component.text(""));
+            sender.sendMessage(Component.text("⚠ ATTENTION ⚠", NamedTextColor.RED, TextDecoration.BOLD));
+            sender.sendMessage(Component.text("Cette commande va:", NamedTextColor.YELLOW));
+            sender.sendMessage(Component.text(" • Supprimer TOUS les backups", NamedTextColor.RED));
+            sender.sendMessage(Component.text(" • Supprimer toutes les données de session", NamedTextColor.RED));
+            sender.sendMessage(Component.text(" • Régénérer le monde depuis zéro", NamedTextColor.RED));
+            sender.sendMessage(Component.text(" • Kick tous les joueurs", NamedTextColor.RED));
+            sender.sendMessage(Component.text(""));
+            sender.sendMessage(Component.text("Pour confirmer: ", NamedTextColor.YELLOW)
+                    .append(Component.text("/session reset confirm", NamedTextColor.GREEN, TextDecoration.BOLD)));
+            return;
+        }
+
+        sender.sendMessage(Component.text("⏳ Reset en cours...", NamedTextColor.YELLOW));
+
+        // 1. Arrêter la session en cours si elle existe
+        if (plugin.getSessionManager().isSessionActive()) {
+            plugin.getSessionManager().forceEndSession();
+            sender.sendMessage(Component.text("  ✓ Session arrêtée", NamedTextColor.GREEN));
+        }
+
+        // 2. Supprimer tous les backups
+        int backupsDeleted = plugin.getBackupManager().deleteAllBackups();
+        sender.sendMessage(Component.text("  ✓ " + backupsDeleted + " backup(s) supprimé(s)", NamedTextColor.GREEN));
+
+        // 3. Supprimer les données du plugin
+        plugin.getDataManager().deleteAllData();
+        sender.sendMessage(Component.text("  ✓ Données du plugin supprimées", NamedTextColor.GREEN));
+
+        // 4. Kick tous les joueurs
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.kick(Component.text("Le serveur est en cours de reset. Reconnectez-vous dans quelques instants.", NamedTextColor.YELLOW));
+        }
+
+        // 5. Régénérer le monde
+        String worldName = plugin.getConfigManager().getWorldName();
+        sender.sendMessage(Component.text("  ⏳ Régénération du monde '", NamedTextColor.YELLOW)
+                .append(Component.text(worldName, NamedTextColor.AQUA))
+                .append(Component.text("'...", NamedTextColor.YELLOW)));
+
+        boolean success = plugin.getBackupManager().regenerateWorld(worldName);
+
+        if (success) {
+            sender.sendMessage(Component.text("✓ Reset complet terminé!", NamedTextColor.GREEN, TextDecoration.BOLD));
+            sender.sendMessage(Component.text("Le monde a été régénéré avec une nouvelle seed.", NamedTextColor.GREEN));
+        } else {
+            sender.sendMessage(Component.text("✗ Erreur lors de la régénération du monde.", NamedTextColor.RED));
+            sender.sendMessage(Component.text("Un redémarrage du serveur peut être nécessaire.", NamedTextColor.YELLOW));
+        }
+    }
+
+    /**
      * Affiche l'aide
      */
     private void sendHelp(CommandSender sender) {
@@ -320,6 +379,8 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
                 .append(Component.text(" - Restaure un backup", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text(" /session reload", NamedTextColor.YELLOW)
                 .append(Component.text(" - Recharge la config", NamedTextColor.GRAY)));
+        sender.sendMessage(Component.text(" /session reset", NamedTextColor.RED)
+                .append(Component.text(" - Reset complet (monde + données)", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text("═════════════════════════════════", NamedTextColor.GOLD));
     }
 
@@ -333,7 +394,7 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) {
             return filterStartsWith(Arrays.asList(
-                    "start", "pause", "resume", "next", "status", "backups", "rollback", "reload", "help"
+                    "start", "pause", "resume", "next", "status", "backups", "rollback", "reload", "reset", "help"
             ), args[0]);
         }
 

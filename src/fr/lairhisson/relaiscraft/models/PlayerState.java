@@ -36,6 +36,13 @@ public class PlayerState {
     private int remainingAir;
     private float fallDistance;
 
+    // Point de spawn (lit)
+    private boolean hasSpawnLocation;
+    private String spawnWorldName;
+    private double spawnX;
+    private double spawnY;
+    private double spawnZ;
+
     // Métadonnées
     private long captureTime;
 
@@ -223,5 +230,45 @@ public class PlayerState {
 
     public void setCaptureTime(long captureTime) {
         this.captureTime = captureTime;
+    }
+
+    public boolean hasSpawnLocation() {
+        return hasSpawnLocation;
+    }
+
+    public void setHasSpawnLocation(boolean hasSpawnLocation) {
+        this.hasSpawnLocation = hasSpawnLocation;
+    }
+
+    public String getSpawnWorldName() {
+        return spawnWorldName;
+    }
+
+    public void setSpawnWorldName(String spawnWorldName) {
+        this.spawnWorldName = spawnWorldName;
+    }
+
+    public double getSpawnX() {
+        return spawnX;
+    }
+
+    public void setSpawnX(double spawnX) {
+        this.spawnX = spawnX;
+    }
+
+    public double getSpawnY() {
+        return spawnY;
+    }
+
+    public void setSpawnY(double spawnY) {
+        this.spawnY = spawnY;
+    }
+
+    public double getSpawnZ() {
+        return spawnZ;
+    }
+
+    public void setSpawnZ(double spawnZ) {
+        this.spawnZ = spawnZ;
     }
 }

@@ -2,12 +2,18 @@ package fr.lairhisson.relaiscraft.managers;
 
 import fr.lairhisson.relaiscraft.RelaisCraft;
 import fr.lairhisson.relaiscraft.models.PlayerState;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 
@@ -69,6 +75,18 @@ public class PlayerStateManager {
         state.setFireTicks(player.getFireTicks());
         state.setRemainingAir(player.getRemainingAir());
         state.setFallDistance(player.getFallDistance());
+
+        // Point de spawn (lit)
+        Location spawnLoc = player.getBedSpawnLocation();
+        if (spawnLoc != null && spawnLoc.getWorld() != null) {
+            state.setHasSpawnLocation(true);
+            state.setSpawnWorldName(spawnLoc.getWorld().getName());
+            state.setSpawnX(spawnLoc.getX());
+            state.setSpawnY(spawnLoc.getY());
+            state.setSpawnZ(spawnLoc.getZ());
+        } else {
+            state.setHasSpawnLocation(false);
+        }
 
         // Timestamp de capture
         state.setCaptureTime(System.currentTimeMillis());
@@ -159,6 +177,25 @@ public class PlayerStateManager {
         player.setFireTicks(state.getFireTicks());
         player.setRemainingAir(state.getRemainingAir());
         player.setFallDistance(state.getFallDistance());
+
+        // Restaurer le point de spawn (lit)
+        if (state.hasSpawnLocation()) {
+            Location spawnLoc = new Location(
+                    plugin.getServer().getWorld(state.getSpawnWorldName()),
+                    state.getSpawnX(),
+                    state.getSpawnY(),
+                    state.getSpawnZ()
+            );
+            if (spawnLoc.getWorld() != null) {
+                player.setBedSpawnLocation(spawnLoc, true);
+                plugin.getLogger().info("Restored bed spawn location for " + player.getName());
+            } else {
+                plugin.getLogger().warning("Could not restore spawn location - world not found: " + state.getSpawnWorldName());
+            }
+        } else {
+            // Réinitialiser le spawn si aucun n'était enregistré
+            player.setBedSpawnLocation(null, true);
+        }
 
         // Mettre à jour l'inventaire
         player.updateInventory();
@@ -268,5 +305,110 @@ public class PlayerStateManager {
         }
 
         return effects;
+    }
+
+    // ==================== PLAYERDATA FILE MANAGEMENT ====================
+
+    /**
+     * Nom du fichier playerdata partagé (stocké dans le dossier du plugin)
+     */
+    private static final String SHARED_PLAYERDATA_FILE = "shared_playerdata.dat";
+
+    /**
+     * Sauvegarde le fichier playerdata du joueur vers le fichier partagé
+     * Cette méthode capture TOUTES les données natives de Minecraft
+     * @param player Le joueur dont on veut sauvegarder les données
+     * @return true si la sauvegarde a réussi
+     */
+    public boolean savePlayerDataToShared(Player player) {
+        try {
+            // Forcer la sauvegarde des données du joueur par Minecraft
+            player.saveData();
+
+            // Trouver le fichier playerdata du joueur
+            File playerDataFile = getPlayerDataFile(player);
+            if (playerDataFile == null || !playerDataFile.exists()) {
+                plugin.getLogger().warning("Could not find playerdata file for " + player.getName());
+                return false;
+            }
+
+            // Destination: dossier du plugin
+            File sharedFile = new File(plugin.getDataFolder(), SHARED_PLAYERDATA_FILE);
+            plugin.getDataFolder().mkdirs();
+
+            // Copier le fichier
+            Files.copy(playerDataFile.toPath(), sharedFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+            plugin.getLogger().info("Saved playerdata from " + player.getName() + " to shared file (" + 
+                sharedFile.length() + " bytes)");
+            return true;
+
+        } catch (IOException e) {
+            plugin.getLogger().severe("Failed to save playerdata: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * Charge le fichier playerdata partagé vers un joueur
+     * Le joueur doit être déconnecté ou vient de se connecter
+     * @param player Le joueur vers qui restaurer les données
+     * @return true si la restauration a réussi
+     */
+    public boolean loadSharedPlayerDataTo(Player player) {
+        try {
+            File sharedFile = new File(plugin.getDataFolder(), SHARED_PLAYERDATA_FILE);
+            if (!sharedFile.exists()) {
+                plugin.getLogger().info("No shared playerdata file found - starting fresh");
+                return false;
+            }
+
+            // Destination: fichier playerdata du joueur
+            File playerDataFile = getPlayerDataFile(player);
+            if (playerDataFile == null) {
+                plugin.getLogger().warning("Could not determine playerdata path for " + player.getName());
+                return false;
+            }
+
+            // Créer le dossier parent si nécessaire
+            playerDataFile.getParentFile().mkdirs();
+
+            // Copier le fichier partagé vers le joueur
+            Files.copy(sharedFile.toPath(), playerDataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+            plugin.getLogger().info("Loaded shared playerdata to " + player.getName() + " (" + 
+                sharedFile.length() + " bytes)");
+
+            // Forcer Minecraft à recharger les données du joueur
+            // Note: Cela ne fonctionne que si le joueur vient de se connecter ou va se reconnecter
+            return true;
+
+        } catch (IOException e) {
+            plugin.getLogger().severe("Failed to load playerdata: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * Récupère le chemin du fichier playerdata d'un joueur
+     * @param player Le joueur
+     * @return Le fichier .dat du joueur, ou null si non trouvé
+     */
+    private File getPlayerDataFile(Player player) {
+        World mainWorld = Bukkit.getWorlds().get(0);
+        File worldFolder = mainWorld.getWorldFolder();
+        File playerDataFolder = new File(worldFolder, "playerdata");
+        return new File(playerDataFolder, player.getUniqueId().toString() + ".dat");
+    }
+
+    /**
+     * Vérifie si un fichier playerdata partagé existe
+     * @return true si le fichier existe
+     */
+    public boolean hasSharedPlayerData() {
+        File sharedFile = new File(plugin.getDataFolder(), SHARED_PLAYERDATA_FILE);
+        return sharedFile.exists();
     }
 }

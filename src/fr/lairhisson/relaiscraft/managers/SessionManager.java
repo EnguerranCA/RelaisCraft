@@ -156,9 +156,12 @@ public class SessionManager {
         Player currentPlayer = getCurrentPlayer();
 
         if (currentPlayer != null && currentPlayer.isOnline()) {
-            // Sauvegarder l'état final
+            // Sauvegarder l'état final (données en mémoire pour application rapide)
             PlayerState finalState = plugin.getPlayerStateManager().captureState(currentPlayer);
             plugin.getDataManager().setSharedPlayerState(finalState);
+
+            // Sauvegarder le playerdata natif (toutes les données Minecraft)
+            plugin.getPlayerStateManager().savePlayerDataToShared(currentPlayer);
 
             // Créer un backup
             plugin.getBackupManager().createBackup(currentSessionNumber, currentPlayerName);
@@ -204,6 +207,20 @@ public class SessionManager {
         saveSessionState();
 
         plugin.getLogger().info("Session #" + currentSessionNumber + " ended. World frozen, waiting for next player.");
+    }
+
+    /**
+     * Force l'arrêt de la session sans backup ni ban (utilisé pour le rollback)
+     */
+    public void forceEndSession() {
+        plugin.getTimerManager().stopTimer();
+        
+        currentPlayerUUID = null;
+        currentPlayerName = null;
+        sessionActive = false;
+        sessionPaused = false;
+        
+        plugin.getLogger().info("Session forcefully ended for rollback.");
     }
 
     /**

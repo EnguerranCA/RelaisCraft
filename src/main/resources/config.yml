@@ -27,6 +27,11 @@ backup:
   # Nombre maximum de backups à conserver (0 = illimité)
   max-backups: 50
 
+# Configuration du monde
+world:
+  # Nom du monde principal utilisé pour les sessions
+  name: "world"
+
 # Messages personnalisés
 messages:
   session-start: "▶ {player} commence la session #{session}!"

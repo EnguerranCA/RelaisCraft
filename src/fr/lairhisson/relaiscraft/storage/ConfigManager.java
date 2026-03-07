@@ -16,6 +16,7 @@ public class ConfigManager {
     private boolean autoBackup = true;
     private boolean banOnSessionEnd = true;
     private boolean useTickFreeze = true;
+    private String worldName = "world"; // Nom du monde principal
 
     public ConfigManager(RelaisCraft plugin) {
         this.plugin = plugin;
@@ -35,6 +36,7 @@ public class ConfigManager {
         autoBackup = config.getBoolean("backup.auto-backup", true);
         banOnSessionEnd = config.getBoolean("session.ban-on-end", true);
         useTickFreeze = config.getBoolean("freeze.use-tick-freeze", true);
+        worldName = config.getString("world.name", "world");
 
         plugin.getLogger().info("Configuration loaded!");
         plugin.getLogger().info("- Session duration: " + sessionDurationSeconds + "s");
@@ -70,5 +72,9 @@ public class ConfigManager {
 
     public boolean isUseTickFreeze() {
         return useTickFreeze;
+    }
+
+    public String getWorldName() {
+        return worldName;
     }
 }

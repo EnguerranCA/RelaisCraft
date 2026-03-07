@@ -150,6 +150,44 @@ public class DataManager {
         data.remainingSeconds = seconds;
     }
 
+    /**
+     * Supprime toutes les données du plugin (reset complet)
+     */
+    public void deleteAllData() {
+        // Réinitialiser les données en mémoire
+        this.data = new PluginData();
+        
+        // Supprimer le fichier data.json
+        if (dataFile.exists()) {
+            if (dataFile.delete()) {
+                plugin.getLogger().info("Data file deleted: " + dataFile.getName());
+            }
+        }
+        
+        // Supprimer le fichier shared_playerdata.dat s'il existe
+        File sharedPlayerData = new File(plugin.getDataFolder(), "shared_playerdata.dat");
+        if (sharedPlayerData.exists()) {
+            if (sharedPlayerData.delete()) {
+                plugin.getLogger().info("Shared player data deleted: " + sharedPlayerData.getName());
+            }
+        }
+        
+        // Supprimer tous les fichiers de logs JSON
+        File logsFolder = new File(plugin.getDataFolder(), "logs");
+        if (logsFolder.exists() && logsFolder.isDirectory()) {
+            File[] logFiles = logsFolder.listFiles();
+            if (logFiles != null) {
+                for (File logFile : logFiles) {
+                    logFile.delete();
+                }
+            }
+            logsFolder.delete();
+            plugin.getLogger().info("Logs folder deleted");
+        }
+        
+        plugin.getLogger().info("All plugin data has been deleted");
+    }
+
     // ==================== INNER DATA CLASS ====================
 
     /**
