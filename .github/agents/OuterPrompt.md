@@ -12,5 +12,3 @@ L'agent ne dois pas arrêter de poser des questions tant que l'utilisateur n'a p
 Fait attention à lire le fichier d'instructions du projet.
 Si on te donne des liens internet, consulte les pour t'informer. 
 Ne crée pas de document .md pour expliquer ce que tu as fait, change la documentation si nécesssaire mais n'éparpille pas dans plusieurs fichiers.
-Utilise lucide-react plutôt que des emojis pour les icones.
-Si tu cherche des informations sur le projet, les cahiers des charges, documents et attentes sont dans le dossier "ressources/".

@@ -66,6 +66,7 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
             case "rollback" -> handleRollback(sender, args);
             case "backups" -> handleBackups(sender);
             case "reload" -> handleReload(sender);
+            case "skip" -> handleSkip(sender);
             case "reset" -> handleReset(sender, args);
             case "help" -> sendHelp(sender);
             default -> {
@@ -244,16 +245,38 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
             backupName += ".zip";
         }
 
-        sender.sendMessage(Component.text("⚠ ", NamedTextColor.YELLOW)
-                .append(Component.text("Attention! Le rollback va arrêter le serveur!", NamedTextColor.RED)));
+        sender.sendMessage(Component.text("⏳ ", NamedTextColor.YELLOW)
+                .append(Component.text("Restauration du backup en cours...", NamedTextColor.YELLOW)));
         sender.sendMessage(Component.text("  Backup: ", NamedTextColor.GRAY)
                 .append(Component.text(backupName, NamedTextColor.WHITE)));
 
-        boolean success = plugin.getBackupManager().rollback(backupName);
-        if (!success) {
+        BackupManager.RestoreResult result = plugin.getBackupManager().restoreBackup(backupName);
+        
+        if (!result.isSuccess()) {
             sender.sendMessage(Component.text("✖ ", NamedTextColor.RED)
-                    .append(Component.text("Backup non trouvé!", NamedTextColor.GRAY)));
+                    .append(Component.text(result.getMessage(), NamedTextColor.RED)));
+            return;
         }
+
+        // Succès - afficher les instructions pour le monde
+        String worldName = plugin.getConfigManager().getWorldName();
+        
+        sender.sendMessage(Component.text(""));
+        sender.sendMessage(Component.text("✓ Données du plugin restaurées!", NamedTextColor.GREEN, TextDecoration.BOLD));
+        sender.sendMessage(Component.text(""));
+        sender.sendMessage(Component.text("⚠ Pour restaurer le monde:", NamedTextColor.YELLOW, TextDecoration.BOLD));
+        sender.sendMessage(Component.text("  1. Arrête le serveur", NamedTextColor.WHITE));
+        sender.sendMessage(Component.text("  2. Supprime le dossier '", NamedTextColor.WHITE)
+                .append(Component.text(worldName + "/", NamedTextColor.AQUA))
+                .append(Component.text("'", NamedTextColor.WHITE)));
+        sender.sendMessage(Component.text("  3. Décompresse le backup:", NamedTextColor.WHITE));
+        sender.sendMessage(Component.text("     " + result.getBackupPath(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  4. Copie le contenu (sauf plugin-data/) vers '", NamedTextColor.WHITE)
+                .append(Component.text(worldName + "/", NamedTextColor.AQUA))
+                .append(Component.text("'", NamedTextColor.WHITE)));
+        sender.sendMessage(Component.text("  5. Redémarre le serveur", NamedTextColor.WHITE));
+        sender.sendMessage(Component.text(""));
+        sender.sendMessage(Component.text("Note: Les données de session sont déjà restaurées.", NamedTextColor.GRAY));
     }
 
     /**
@@ -288,6 +311,26 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
         }
 
         sender.sendMessage(Component.text("════════════════════════════════", NamedTextColor.GOLD));
+    }
+
+    /**
+     * /session skip - Termine la session en cours (utile quand le joueur actif s'est déconnecté)
+     */
+    private void handleSkip(CommandSender sender) {
+        if (!plugin.getSessionManager().isSessionActive()) {
+            sender.sendMessage(Component.text("✖ ", NamedTextColor.RED)
+                    .append(Component.text("Aucune session en cours!", NamedTextColor.GRAY)));
+            return;
+        }
+
+        boolean success = plugin.getSessionManager().skipSession();
+        if (success) {
+            sender.sendMessage(Component.text("✓ ", NamedTextColor.GREEN)
+                    .append(Component.text("Session skippée! En attente du prochain joueur.", NamedTextColor.YELLOW)));
+        } else {
+            sender.sendMessage(Component.text("✖ ", NamedTextColor.RED)
+                    .append(Component.text("Impossible de skipper la session!", NamedTextColor.GRAY)));
+        }
     }
 
     /**
@@ -337,24 +380,29 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
 
         // 4. Kick tous les joueurs
         for (Player player : Bukkit.getOnlinePlayers()) {
-            player.kick(Component.text("Le serveur est en cours de reset. Reconnectez-vous dans quelques instants.", NamedTextColor.YELLOW));
+            if (!player.equals(sender)) {
+                player.kick(Component.text("Le serveur est en cours de reset. Reconnectez-vous dans quelques instants.", NamedTextColor.YELLOW));
+            }
         }
 
-        // 5. Régénérer le monde
+        // 5. Afficher les instructions pour régénérer le monde
         String worldName = plugin.getConfigManager().getWorldName();
-        sender.sendMessage(Component.text("  ⏳ Régénération du monde '", NamedTextColor.YELLOW)
-                .append(Component.text(worldName, NamedTextColor.AQUA))
-                .append(Component.text("'...", NamedTextColor.YELLOW)));
-
-        boolean success = plugin.getBackupManager().regenerateWorld(worldName);
-
-        if (success) {
-            sender.sendMessage(Component.text("✓ Reset complet terminé!", NamedTextColor.GREEN, TextDecoration.BOLD));
-            sender.sendMessage(Component.text("Le monde a été régénéré avec une nouvelle seed.", NamedTextColor.GREEN));
-        } else {
-            sender.sendMessage(Component.text("✗ Erreur lors de la régénération du monde.", NamedTextColor.RED));
-            sender.sendMessage(Component.text("Un redémarrage du serveur peut être nécessaire.", NamedTextColor.YELLOW));
-        }
+        sender.sendMessage(Component.text(""));
+        sender.sendMessage(Component.text("✓ Reset des données terminé!", NamedTextColor.GREEN, TextDecoration.BOLD));
+        sender.sendMessage(Component.text(""));
+        sender.sendMessage(Component.text("⚠ Pour régénérer le monde:", NamedTextColor.YELLOW, TextDecoration.BOLD));
+        sender.sendMessage(Component.text("  1. Arrête le serveur", NamedTextColor.WHITE));
+        sender.sendMessage(Component.text("  2. Supprime le dossier '", NamedTextColor.WHITE)
+                .append(Component.text(worldName + "/", NamedTextColor.AQUA))
+                .append(Component.text("'", NamedTextColor.WHITE)));
+        sender.sendMessage(Component.text("  3. (Optionnel) Supprime '", NamedTextColor.WHITE)
+                .append(Component.text(worldName + "_nether/", NamedTextColor.AQUA))
+                .append(Component.text("' et '", NamedTextColor.WHITE))
+                .append(Component.text(worldName + "_the_end/", NamedTextColor.AQUA))
+                .append(Component.text("'", NamedTextColor.WHITE)));
+        sender.sendMessage(Component.text("  4. Redémarre le serveur", NamedTextColor.WHITE));
+        sender.sendMessage(Component.text(""));
+        sender.sendMessage(Component.text("Le monde sera régénéré avec une nouvelle seed.", NamedTextColor.GRAY));
     }
 
     /**
@@ -371,6 +419,8 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
                 .append(Component.text(" - Reprend la session", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text(" /session next <joueur>", NamedTextColor.YELLOW)
                 .append(Component.text(" - Force le passage au suivant", NamedTextColor.GRAY)));
+        sender.sendMessage(Component.text(" /session skip", NamedTextColor.YELLOW)
+                .append(Component.text(" - Skippe la session (joueur déco)", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text(" /session status", NamedTextColor.YELLOW)
                 .append(Component.text(" - Affiche le statut", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text(" /session backups", NamedTextColor.YELLOW)
@@ -394,7 +444,7 @@ public class SessionCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) {
             return filterStartsWith(Arrays.asList(
-                    "start", "pause", "resume", "next", "status", "backups", "rollback", "reload", "reset", "help"
+                    "start", "pause", "resume", "next", "skip", "status", "backups", "rollback", "reload", "reset", "help"
             ), args[0]);
         }
 

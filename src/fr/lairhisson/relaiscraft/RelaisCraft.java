@@ -28,6 +28,7 @@ public class RelaisCraft extends JavaPlugin {
     private TimerManager timerManager;
     private FreezeManager freezeManager;
     private BackupManager backupManager;
+    private ReplayManager replayManager;
 
     @Override
     public void onEnable() {
@@ -65,6 +66,11 @@ public class RelaisCraft extends JavaPlugin {
         // Sauvegarde des données avant extinction
         saveData();
 
+        // Arrêter les enregistrements replay en cours
+        if (replayManager != null) {
+            replayManager.stopAllRecordings();
+        }
+
         // Arrêt propre de la session en cours si nécessaire
         if (sessionManager != null && sessionManager.isSessionActive()) {
             sessionManager.pauseSession();
@@ -86,6 +92,7 @@ public class RelaisCraft extends JavaPlugin {
         this.playerStateManager = new PlayerStateManager(this);
         this.freezeManager = new FreezeManager(this);
         this.backupManager = new BackupManager(this);
+        this.replayManager = new ReplayManager(this);
         this.timerManager = new TimerManager(this);
         this.sessionManager = new SessionManager(this);
 
@@ -161,5 +168,9 @@ public class RelaisCraft extends JavaPlugin {
 
     public BackupManager getBackupManager() {
         return backupManager;
+    }
+
+    public ReplayManager getReplayManager() {
+        return replayManager;
     }
 }

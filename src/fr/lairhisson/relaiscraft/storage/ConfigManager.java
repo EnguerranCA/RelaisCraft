@@ -18,6 +18,16 @@ public class ConfigManager {
     private boolean useTickFreeze = true;
     private String worldName = "world"; // Nom du monde principal
 
+    // Replay config
+    private boolean replayEnabled = false;
+    private boolean replayRecordPlayer = true;
+    private boolean replayRecordChunks = false;
+    private int replayChunkFromX = -5;
+    private int replayChunkFromZ = -5;
+    private int replayChunkToX = 5;
+    private int replayChunkToZ = 5;
+    private String replayChunkDimension = "minecraft:overworld";
+
     public ConfigManager(RelaisCraft plugin) {
         this.plugin = plugin;
     }
@@ -38,11 +48,22 @@ public class ConfigManager {
         useTickFreeze = config.getBoolean("freeze.use-tick-freeze", true);
         worldName = config.getString("world.name", "world");
 
+        // Replay
+        replayEnabled = config.getBoolean("replay.enabled", false);
+        replayRecordPlayer = config.getBoolean("replay.record-player", true);
+        replayRecordChunks = config.getBoolean("replay.record-chunks", false);
+        replayChunkFromX = config.getInt("replay.chunk-from-x", -5);
+        replayChunkFromZ = config.getInt("replay.chunk-from-z", -5);
+        replayChunkToX = config.getInt("replay.chunk-to-x", 5);
+        replayChunkToZ = config.getInt("replay.chunk-to-z", 5);
+        replayChunkDimension = config.getString("replay.chunk-dimension", "minecraft:overworld");
+
         plugin.getLogger().info("Configuration loaded!");
         plugin.getLogger().info("- Session duration: " + sessionDurationSeconds + "s");
         plugin.getLogger().info("- Max backups: " + maxBackups);
         plugin.getLogger().info("- Auto backup: " + autoBackup);
         plugin.getLogger().info("- Ban on session end: " + banOnSessionEnd);
+        plugin.getLogger().info("- Replay enabled: " + replayEnabled);
     }
 
     /**
@@ -76,5 +97,37 @@ public class ConfigManager {
 
     public String getWorldName() {
         return worldName;
+    }
+
+    public boolean isReplayEnabled() {
+        return replayEnabled;
+    }
+
+    public boolean isReplayRecordPlayer() {
+        return replayRecordPlayer;
+    }
+
+    public boolean isReplayRecordChunks() {
+        return replayRecordChunks;
+    }
+
+    public int getReplayChunkFromX() {
+        return replayChunkFromX;
+    }
+
+    public int getReplayChunkFromZ() {
+        return replayChunkFromZ;
+    }
+
+    public int getReplayChunkToX() {
+        return replayChunkToX;
+    }
+
+    public int getReplayChunkToZ() {
+        return replayChunkToZ;
+    }
+
+    public String getReplayChunkDimension() {
+        return replayChunkDimension;
     }
 }

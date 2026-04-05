@@ -231,17 +231,20 @@ public class BackupManager {
     }
 
     /**
-     * Restaure un backup complet
-     * Attention: Cette opération est dangereuse pendant que le serveur tourne!
+     * Restaure les données du plugin depuis un backup
+     * Note: Le monde doit être restauré manuellement car le serveur ne peut pas
+     * unload le monde principal pendant qu'il tourne.
+     * 
+     * @return RestoreResult avec le statut et les instructions
      */
-    public boolean restoreBackup(String backupName) {
+    public RestoreResult restoreBackup(String backupName) {
         File backupFile = new File(backupFolder, backupName);
         if (!backupFile.exists()) {
             plugin.getLogger().severe("Backup file not found: " + backupFile.getAbsolutePath());
-            return false;
+            return new RestoreResult(false, "Backup non trouvé: " + backupName, null);
         }
 
-        plugin.getLogger().warning("Starting backup restoration: " + backupName);
+        plugin.getLogger().warning("Starting backup data restoration: " + backupName);
 
         try {
             // 1. Arrêter toute session en cours
@@ -249,87 +252,109 @@ public class BackupManager {
                 plugin.getSessionManager().forceEndSession();
             }
 
-            // 2. Sauvegarder le monde actuel avant restauration (sécurité)
-            World mainWorld = Bukkit.getWorlds().get(0);
-            mainWorld.save();
-
-            // 3. Décharger le monde pour permettre la modification des fichiers
-            String worldName = mainWorld.getName();
-            File worldFolder = mainWorld.getWorldFolder();
-            
-            plugin.getLogger().info("Unloading world: " + worldName);
-            
-            // Téléporter tous les joueurs vers un point sûr avant déchargement
-            for (org.bukkit.entity.Player player : mainWorld.getPlayers()) {
-                // Téléporter vers le spawn du monde (si possible) ou kick
-                player.kickPlayer("§cServeur en cours de rollback. Reconnectez-vous dans quelques secondes.");
+            // 2. Extraire les données du plugin depuis le ZIP
+            File tempDir = new File(plugin.getDataFolder(), "temp_restore");
+            if (tempDir.exists()) {
+                deleteDirectory(tempDir);
             }
+            tempDir.mkdirs();
 
-            // Décharger le monde
-            if (!Bukkit.unloadWorld(mainWorld, false)) {
-                plugin.getLogger().severe("Failed to unload world for restoration!");
-                // Recharger le monde
-                Bukkit.createWorld(new org.bukkit.WorldCreator(worldName));
-                return false;
-            }
+            // Extraire uniquement le dossier plugin-data du ZIP
+            extractPluginDataFromBackup(backupFile, tempDir);
 
-            // 4. Supprimer les fichiers du monde actuel
-            plugin.getLogger().info("Deleting current world files...");
-            deleteDirectory(worldFolder);
-            worldFolder.mkdirs();
-
-            // 5. Extraire le backup
-            plugin.getLogger().info("Extracting backup...");
-            extractBackup(backupFile, worldFolder);
-
-            // 6. Restaurer les fichiers du plugin si présents dans le backup
-            File pluginDataFolder = new File(worldFolder, "plugin-data");
-            
-            // Restaurer data.json
-            File extractedDataFile = new File(pluginDataFolder, "data.json");
+            // 3. Restaurer data.json
+            File extractedDataFile = new File(tempDir, "data.json");
             if (extractedDataFile.exists()) {
                 File targetDataFile = new File(plugin.getDataFolder(), "data.json");
                 Files.copy(extractedDataFile.toPath(), targetDataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 plugin.getLogger().info("Plugin data.json restored from backup");
             }
-            
-            // Restaurer shared_playerdata.dat
-            File extractedPlayerDataFile = new File(pluginDataFolder, "shared_playerdata.dat");
+
+            // 4. Restaurer shared_playerdata.dat
+            File extractedPlayerDataFile = new File(tempDir, "shared_playerdata.dat");
             if (extractedPlayerDataFile.exists()) {
                 File targetPlayerDataFile = new File(plugin.getDataFolder(), "shared_playerdata.dat");
                 Files.copy(extractedPlayerDataFile.toPath(), targetPlayerDataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 plugin.getLogger().info("Shared playerdata restored from backup");
             }
-            
-            // Supprimer le dossier plugin-data du monde
-            if (pluginDataFolder.exists()) {
-                deleteDirectory(pluginDataFolder);
-            }
-            
-            // Recharger les données du plugin
+
+            // 5. Nettoyer le dossier temporaire
+            deleteDirectory(tempDir);
+
+            // 6. Recharger les données du plugin
             plugin.getDataManager().loadData();
 
-            // 7. Recharger le monde
-            plugin.getLogger().info("Reloading world: " + worldName);
-            World restoredWorld = Bukkit.createWorld(new org.bukkit.WorldCreator(worldName));
-            
-            if (restoredWorld == null) {
-                plugin.getLogger().severe("Failed to reload world after restoration!");
-                return false;
-            }
+            // 7. Récupérer le chemin du backup pour les instructions
+            String worldName = plugin.getConfigManager().getWorldName();
 
-            plugin.getLogger().info("Backup restoration completed successfully!");
-            return true;
+            plugin.getLogger().info("Plugin data restored successfully from backup!");
+            
+            return new RestoreResult(true, 
+                "Données du plugin restaurées depuis " + backupName, 
+                backupFile.getAbsolutePath());
 
         } catch (Exception e) {
             plugin.getLogger().severe("Failed to restore backup: " + e.getMessage());
             e.printStackTrace();
-            return false;
+            return new RestoreResult(false, "Erreur: " + e.getMessage(), null);
         }
     }
 
     /**
-     * Extrait un fichier ZIP vers un dossier
+     * Extrait uniquement les données du plugin depuis un backup ZIP
+     */
+    private void extractPluginDataFromBackup(File zipFile, File destFolder) throws IOException {
+        try (FileInputStream fis = new FileInputStream(zipFile);
+             ZipInputStream zis = new ZipInputStream(fis)) {
+
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                String entryName = entry.getName();
+                
+                // On cherche les fichiers dans plugin-data/
+                if (entryName.startsWith("plugin-data/") && !entry.isDirectory()) {
+                    // Extraire le fichier vers le dossier de destination
+                    String fileName = entryName.substring("plugin-data/".length());
+                    File outputFile = new File(destFolder, fileName);
+                    
+                    outputFile.getParentFile().mkdirs();
+                    
+                    try (FileOutputStream fos = new FileOutputStream(outputFile)) {
+                        byte[] buffer = new byte[8192];
+                        int length;
+                        while ((length = zis.read(buffer)) > 0) {
+                            fos.write(buffer, 0, length);
+                        }
+                    }
+                    plugin.getLogger().info("Extracted: " + fileName);
+                }
+                
+                zis.closeEntry();
+            }
+        }
+    }
+
+    /**
+     * Résultat d'une restauration de backup
+     */
+    public static class RestoreResult {
+        private final boolean success;
+        private final String message;
+        private final String backupPath;
+
+        public RestoreResult(boolean success, String message, String backupPath) {
+            this.success = success;
+            this.message = message;
+            this.backupPath = backupPath;
+        }
+
+        public boolean isSuccess() { return success; }
+        public String getMessage() { return message; }
+        public String getBackupPath() { return backupPath; }
+    }
+
+    /**
+     * Extrait un fichier ZIP vers un dossier (pour restauration complète manuelle)
      */
     private void extractBackup(File zipFile, File destFolder) throws IOException {
         try (FileInputStream fis = new FileInputStream(zipFile);
@@ -389,7 +414,7 @@ public class BackupManager {
     /**
      * Rollback vers un backup spécifique (alias de restoreBackup)
      */
-    public boolean rollback(String backupName) {
+    public RestoreResult rollback(String backupName) {
         return restoreBackup(backupName);
     }
 

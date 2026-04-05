@@ -40,3 +40,23 @@ messages:
   session-resume: "▶ Session reprise!"
   time-warning-30s: "⚠ 30 secondes restantes!"
   time-warning-10s: "⚠ 10 secondes!"
+
+# Configuration de l'enregistrement ServerReplay
+# Nécessite le mod ServerReplay installé sur le serveur
+replay:
+  # Activer l'enregistrement automatique des sessions?
+  enabled: false
+  
+  # Enregistrer le point de vue du joueur actif?
+  record-player: true
+  
+  # Enregistrer une zone de chunks fixe?
+  record-chunks: false
+  
+  # Coordonnées de la zone de chunks à enregistrer (en coordonnées de chunks)
+  # Uniquement utilisé si record-chunks est true
+  chunk-from-x: -5
+  chunk-from-z: -5
+  chunk-to-x: 5
+  chunk-to-z: 5
+  chunk-dimension: "minecraft:overworld"

@@ -1,136 +1,132 @@
-📄 Brief – Plugin Minecraft (Concept YouTube “Survie à relais”)
+📄 Brief – Plugin Minecraft (Concept YouTube "Survie à relais")
 🎯 Objectif du projet
 
-Créer un plugin Java pour serveur PaperMC permettant à 20 youtubeurs de jouer à tour de rôle dans une seule partie de survie Minecraft, où le joueur change toutes les 3 minutes, en conservant exactement le même personnage (position, inventaire, état).
+Créer un plugin Java pour serveur PaperMC permettant à des youtubeurs de jouer à tour de rôle dans une seule partie de survie Minecraft, où le joueur change toutes les 3 minutes, en conservant exactement le même personnage (position, inventaire, état).
 
-Le tournage doit pouvoir s’étaler sur plusieurs jours, avec pauses complètes du serveur et backups/rollbacks fiables.
+Le nombre de participants est variable. Le tournage peut s'étaler sur plusieurs jours, avec pauses complètes du serveur et backups/rollbacks fiables.
 
 🖥️ Environnement technique
 
 Serveur : PaperMC
-
 Version : 1.21+
-
 Langage : Java
-
 API : Paper API
 
-⚙️ Fonctionnalités obligatoires
+🔄 Flow principal de la partie
+
+1. Le monde est gelé, aucun joueur en ligne
+2. Un joueur rejoint le serveur → sa session démarre automatiquement (3 min)
+3. Les autres joueurs qui rejoignent sont en mode spectateur
+4. À la fin du timer (3:00) :
+   - L'état du joueur est sauvegardé (position, inventaire, etc.)
+   - Un backup est créé
+   - Le joueur est banni (empêche de rejouer)
+   - Tous les joueurs (actif + spectateurs) sont kickés
+   - Le monde est gelé
+5. Le prochain joueur rejoint → retour à l'étape 2
+6. Si le joueur actif se déconnecte en cours de session → la session est mise en pause automatiquement → un admin peut `/session skip` pour terminer la session
+
+⚙️ Fonctionnalités
+
 1️⃣ Gestion des sessions
 
-Une session = 3 minutes de jeu
+Une session = 3 minutes de jeu (configurable dans config.yml)
 
 Une seule personne peut jouer à la fois
 
-Commandes :
+Auto-start : le premier joueur qui rejoint quand aucune session n'est active lance automatiquement la session
 
-/session start <player>
+Commandes admin :
 
-/session pause
-
-/session resume
-
-/session next
-
-/session status
+/session start <player> - Démarre manuellement une session
+/session pause - Met la session en pause
+/session resume - Reprend la session en pause
+/session next <player> - Force le passage au joueur suivant
+/session skip - Termine la session en cours (utile quand le joueur actif s'est déconnecté)
+/session status - Affiche l'état actuel (session, joueur, timer, monde)
+/session backups - Liste les backups disponibles
+/session rollback <backup> - Restaure un backup
+/session reload - Recharge la configuration
+/session reset [confirm] - Reset complet (données + backups, instructions pour régénérer le monde)
 
 2️⃣ Freeze total du serveur entre les sessions
 
-Le monde doit être totalement figé hors session
+Le monde est totalement figé hors session (gamerules, IA, random ticks désactivés)
 
-Solutions acceptées :
+Aucun événement ne se produit hors session
 
-/tick freeze
+Dégel automatique au démarrage d'une session
 
-Ou gestion interne (gamerules, IA, random ticks, etc.)
+3️⃣ Transfert complet de l'état du joueur
 
-Aucun événement ne doit se produire hors session
-
-3️⃣ Transfert complet de l’état du joueur
-
-À la fin d’une session, sauvegarder :
-
-Position
-
-Inventaire
-
-Ender chest
-
-XP
-
-Vie / faim
-
-Effets
-
-Orientation
+À la fin d'une session, sauvegarde complète :
+- Position + orientation
+- Inventaire + Ender chest
+- XP
+- Vie / faim
+- Effets de potion
 
 Au début de la session suivante :
-
-Appliquer exactement le même état au joueur suivant
+- Application exacte du même état au joueur suivant
 
 4️⃣ Timer strict (3 minutes pile)
 
 Timer serveur basé sur les ticks
 
-Compte à rebours visible (BossBar ou ActionBar)
+Compte à rebours visible via BossBar
 
-À 3:00 exactement :
-
-Freeze immédiat
-
-Sauvegarde
-
-Kick ou passage en spectateur
+À 3:00 exactement : freeze immédiat, sauvegarde, ban, kick all
 
 5️⃣ Tournage multi-jours
 
-Le serveur peut être :
+Le serveur peut être redémarré ou éteint plusieurs jours
 
-Redémarré
-
-Éteint plusieurs jours
-
-À la reprise :
-
-Le plugin doit restaurer l’état exact de la dernière session
+À la reprise : le plugin restaure l'état exact de la dernière session
 
 6️⃣ Backups & Rollback
 
-Backup automatique du monde à chaque fin de session
+Backup automatique (ZIP) à chaque fin de session
 
-Format ZIP ou tar
+Nommage : numéro de session / joueur / date
 
-Nomination claire (numéro session / joueur / date)
+Commande : /session rollback <backup> (restaure les données plugin + instructions pour le monde)
 
-Commande admin :
+7️⃣ Ban automatique après session
 
-/session rollback <session_id>
+Le joueur qui vient de jouer est automatiquement banni pour empêcher qu'il rejoue (configurable via `ban-on-end` dans config.yml)
 
-7️⃣ Sécurité & contrôle
+8️⃣ Sécurité & contrôle
 
-Whitelist automatique
+Whitelist gérée manuellement via la config du serveur Minecraft
 
-Empêcher tout autre joueur d’interagir
+Les joueurs non-actifs sont forcés en mode spectateur
 
-Logs clairs des sessions
+Logs clairs des sessions dans la console
 
-8 Logs pour des stats
+Permission requise : `relaiscraft.admin` pour toutes les commandes
 
-Sauvegarder en plus les données inventaire et position dans des fichiers json pour faire une datavisualisation plus tard.
+9️⃣ Logs pour stats / datavisualisation
 
-🧱 Architecture suggérée
+Sauvegarde des données inventaire et position en JSON après chaque session pour exploitation ultérieure (datavisualisation)
 
-SessionManager
+🔟 Pause auto sur déconnexion
 
-PlayerStateManager
+Si le joueur actif se déconnecte, la session est mise en pause automatiquement. Un admin peut alors :
+- Attendre que le joueur revienne (reprise auto)
+- `/session skip` pour terminer et passer au suivant
+- `/session next <player>` pour forcer un autre joueur
 
-TimerManager
+🧱 Architecture
 
-FreezeManager
-
-BackupManager
-
-CommandHandler
+SessionManager - Gestion du cycle de vie des sessions
+PlayerStateManager - Capture et restauration de l'état joueur
+TimerManager - Timer basé sur les ticks + BossBar
+FreezeManager - Gel/dégel du monde
+BackupManager - Backups ZIP + rollback
+ConfigManager - Configuration (config.yml)
+DataManager - Persistance des données (JSON)
+SessionCommand - Handler de la commande /session
+PlayerListener - Events joueur (join, quit, bed)
 
 🏁 Résultat attendu
 

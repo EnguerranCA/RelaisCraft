@@ -1,5 +1,6 @@
 fr\lairhisson\relaiscraft\storage\ConfigManager.class
 fr\lairhisson\relaiscraft\storage\DataManager.class
+fr\lairhisson\relaiscraft\managers\ReplayManager.class
 fr\lairhisson\relaiscraft\managers\BackupManager$BackupInfo.class
 fr\lairhisson\relaiscraft\managers\FreezeManager.class
 fr\lairhisson\relaiscraft\listeners\PlayerListener.class
@@ -11,4 +12,5 @@ fr\lairhisson\relaiscraft\models\PlayerState.class
 fr\lairhisson\relaiscraft\managers\TimerManager.class
 fr\lairhisson\relaiscraft\managers\SessionManager.class
 fr\lairhisson\relaiscraft\managers\PlayerStateManager.class
+fr\lairhisson\relaiscraft\managers\BackupManager$RestoreResult.class
 fr\lairhisson\relaiscraft\RelaisCraft.class

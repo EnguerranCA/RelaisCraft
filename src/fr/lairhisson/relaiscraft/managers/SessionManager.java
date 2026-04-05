@@ -67,6 +67,9 @@ public class SessionManager {
         // Démarrer le timer
         plugin.getTimerManager().startTimer(player);
 
+        // Démarrer l'enregistrement replay
+        plugin.getReplayManager().startRecording(player, currentSessionNumber);
+
         // Effets visuels de démarrage
         showStartEffects(player);
 
@@ -99,6 +102,9 @@ public class SessionManager {
 
         // Arrêter le timer
         plugin.getTimerManager().pauseTimer();
+
+        // Arrêter l'enregistrement replay
+        plugin.getReplayManager().stopRecording();
 
         // Geler le monde
         plugin.getFreezeManager().freezeWorld();
@@ -139,6 +145,9 @@ public class SessionManager {
         // Reprendre le timer
         plugin.getTimerManager().resumeTimer(currentPlayer);
 
+        // Reprendre l'enregistrement replay
+        plugin.getReplayManager().startRecording(currentPlayer, currentSessionNumber);
+
         sessionPaused = false;
 
         // Afficher message de reprise
@@ -154,6 +163,9 @@ public class SessionManager {
      */
     public void endCurrentSession() {
         Player currentPlayer = getCurrentPlayer();
+
+        // Arrêter l'enregistrement replay avant tout
+        plugin.getReplayManager().stopRecording();
 
         if (currentPlayer != null && currentPlayer.isOnline()) {
             // Sauvegarder l'état final (données en mémoire pour application rapide)
@@ -176,20 +188,30 @@ public class SessionManager {
                     currentPlayerName,
                     System.currentTimeMillis()
             ));
-
-            // Ban du joueur (selon les spécifications)
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (currentPlayer.isOnline()) {
-                    Bukkit.getBanList(org.bukkit.BanList.Type.NAME).addBan(
-                            currentPlayer.getName(),
-                            "§c§lSession terminée!\n§7Merci d'avoir participé à RelaisCraft!",
-                            null, // Permanent
-                            "RelaisCraft"
-                    );
-                    currentPlayer.kick(Component.text("Session terminée! Tu as été banni du serveur.\nMerci d'avoir participé!", NamedTextColor.RED));
-                }
-            }, 60L); // 3 secondes après les effets
         }
+
+        // Capturer les infos avant réinitialisation
+        final int endedSessionNumber = currentSessionNumber;
+        final String endedPlayerName = currentPlayerName;
+        final boolean banEnabled = plugin.getConfigManager().isBanOnSessionEnd();
+
+        // Ban + kick tous les joueurs après un délai (effets visuels)
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // Bannir le joueur de la session si configuré
+            if (banEnabled && endedPlayerName != null) {
+                Bukkit.getBanList(org.bukkit.BanList.Type.NAME).addBan(
+                        endedPlayerName,
+                        "§c§lSession terminée!\n§7Merci d'avoir participé à RelaisCraft!",
+                        null, // Permanent
+                        "RelaisCraft"
+                );
+            }
+
+            // Kick tous les joueurs
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                online.kick(Component.text("Session #" + endedSessionNumber + " terminée!\nMerci pour ta participation, le prochain peut rejoindre !", NamedTextColor.GOLD));
+            }
+        }, 60L); // 3 secondes après les effets
 
         // Geler le monde
         plugin.getFreezeManager().freezeWorld();
@@ -207,6 +229,77 @@ public class SessionManager {
         saveSessionState();
 
         plugin.getLogger().info("Session #" + currentSessionNumber + " ended. World frozen, waiting for next player.");
+    }
+
+    /**
+     * Skip la session en cours (utilisé quand le joueur actif s'est déconnecté et la session est en pause)
+     * Termine la session proprement, kick tous les joueurs, le prochain qui rejoint lance la session suivante.
+     */
+    public boolean skipSession() {
+        if (!sessionActive) {
+            return false;
+        }
+
+        plugin.getLogger().info("Session #" + currentSessionNumber + " skipped (player disconnected)");
+
+        // Arrêter l'enregistrement replay
+        plugin.getReplayManager().stopRecordingForPlayer(currentPlayerName);
+
+        // Sauvegarder l'état si le joueur est encore en ligne (normalement non)
+        Player currentPlayer = getCurrentPlayer();
+        if (currentPlayer != null && currentPlayer.isOnline()) {
+            PlayerState finalState = plugin.getPlayerStateManager().captureState(currentPlayer);
+            plugin.getDataManager().setSharedPlayerState(finalState);
+            plugin.getPlayerStateManager().savePlayerDataToShared(currentPlayer);
+        }
+
+        // Créer un backup
+        plugin.getBackupManager().createBackup(currentSessionNumber, currentPlayerName);
+
+        // Enregistrer dans l'historique
+        plugin.getDataManager().addSessionToHistory(new SessionData(
+                currentSessionNumber,
+                currentPlayerUUID,
+                currentPlayerName,
+                System.currentTimeMillis()
+        ));
+
+        // Capturer les infos avant réinitialisation
+        final int endedSessionNumber = currentSessionNumber;
+        final String endedPlayerName = currentPlayerName;
+        final boolean banEnabled = plugin.getConfigManager().isBanOnSessionEnd();
+
+        // Ban + kick tous les joueurs
+        if (banEnabled && endedPlayerName != null) {
+            Bukkit.getBanList(org.bukkit.BanList.Type.NAME).addBan(
+                    endedPlayerName,
+                    "§c§lSession terminée!\n§7Merci d'avoir participé à RelaisCraft!",
+                    null,
+                    "RelaisCraft"
+            );
+        }
+
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            online.kick(Component.text("Session #" + endedSessionNumber + " skippée!\nLe prochain peut rejoindre !", NamedTextColor.GOLD));
+        }
+
+        // Geler le monde
+        plugin.getFreezeManager().freezeWorld();
+
+        // Arrêter le timer
+        plugin.getTimerManager().stopTimer();
+
+        // Réinitialiser
+        currentPlayerUUID = null;
+        currentPlayerName = null;
+        sessionActive = false;
+        sessionPaused = false;
+
+        saveSessionState();
+
+        Bukkit.broadcast(Component.text("⏭ Session #" + endedSessionNumber + " skippée. En attente du prochain joueur.", NamedTextColor.YELLOW));
+
+        return true;
     }
 
     /**
@@ -228,6 +321,9 @@ public class SessionManager {
      */
     public void forceNextPlayer(Player nextPlayer) {
         if (sessionActive && !sessionPaused) {
+            // Arrêter l'enregistrement replay du joueur actuel
+            plugin.getReplayManager().stopRecording();
+
             // Sauvegarder l'état du joueur actuel sans le bannir
             Player currentPlayer = getCurrentPlayer();
             if (currentPlayer != null && currentPlayer.isOnline()) {
@@ -257,6 +353,9 @@ public class SessionManager {
         plugin.getFreezeManager().unfreezeWorld();
         plugin.getTimerManager().startTimer(nextPlayer);
         showStartEffects(nextPlayer);
+
+        // Démarrer l'enregistrement replay pour le nouveau joueur
+        plugin.getReplayManager().startRecording(nextPlayer, currentSessionNumber);
 
         saveSessionState();
     }
